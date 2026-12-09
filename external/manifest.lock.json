@@ -1,0 +1,12 @@
+{
+    "lockVersion":  1,
+    "resolvedAt":  "2026-12-09",
+    "dependencies":  [
+                         {
+                             "id":  "sp-blocked-process-report-viewer",
+                             "branch":  "master",
+                             "commit":  "b6ce7f6f0f1b4d33553801004189165996902e7b",
+                             "resolvedAt":  "2026-12-09"
+                         }
+                     ]
+}

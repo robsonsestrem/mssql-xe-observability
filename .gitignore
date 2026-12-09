@@ -94,3 +94,8 @@ packages/
 node_modules/
 *.nupkg
 *.snupkg
+
+# -----------------------------------------------------------------------------
+# Dependencias externas baixadas. Nunca versionar codigo de terceiros.
+# -----------------------------------------------------------------------------
+external/.cache/
