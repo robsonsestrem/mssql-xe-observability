@@ -1,0 +1,36 @@
+{
+  "manifestVersion": 1,
+  "repository": "mssql-xe-observability",
+  "lockFile": "manifest.lock.json",
+  "policy": {
+    "vendorThirdPartyCode": false,
+    "cacheDir": ".cache",
+    "requirePin": true,
+    "allowedRedistribution": ["permissive", "copyleft"],
+    "integrityWhenAvailable": true
+  },
+  "dependencies": [
+    {
+      "id": "sp-blocked-process-report-viewer",
+      "name": "sp_blocked_process_report_viewer",
+      "author": "Michael J. Swart",
+      "origin": "https://github.com/mjswart/sqlblockedprocesses",
+      "branch": null,
+      "assets": [
+        "sp_blocked_process_report_viewer.sql",
+        "LICENSE"
+      ],
+      "integrity": { "method": "none", "source": null },
+      "license": {
+        "spdx": "MIT",
+        "holder": "Michael J. Swart",
+        "redistribution": "permissive",
+        "evidence": "https://github.com/mjswart/sqlblockedprocesses"
+      },
+      "vendorized": false,
+      "deploy": { "target": "master", "mode": "idempotent", "order": 1 },
+      "usedBy": ["xe-lock-block"],
+      "notes": "O original traz USE master na primeira linha. Instalar em master e o comportamento nativo. Nao editar o arquivo: qualquer alteracao cria obra derivada e desalinha do upstream. Sem checksum publicado pelo autor; a garantia e o commit fixado no lock."
+    }
+  ]
+}

@@ -54,27 +54,32 @@ Em vez de "monitorar tudo", o repositório adota uma abordagem **orientada a sin
 
 ```
 mssql-xe-observability/
-├── xe-diagnostics-collector/          # Projeto SQL (SSDT / Microsoft.Build.Sql)
-│   ├── xe-diagnostics-collector.sqlproj
-│   ├── xe-diagnostics-collector.slnx
-│   ├── retention/                     # Retenção de dados e de arquivos .xel
-│   │   ├── job_monitoring_log_cleanup.sql
-│   │   ├── job_purge_job_collection_history.sql
-│   │   ├── job_purge_job_history.sql
-│   │   └── retention-files-xel-linux/ # Rotina bash + cron para limpar .xel
-│   ├── xe-convert-implicit/           # Conversão implícita (plan_affecting_convert)
-│   ├── xe-ddl-statements/             # DDL (object_created/altered/deleted)
-│   ├── xe-deadlock/                   # Deadlocks (xml_deadlock_report)
-│   ├── xe-error-reported/             # Erros de severidade >= 17
-│   ├── xe-expansive-querys/           # Queries caras / lentas
-│   ├── xe-lock-block/                 # Bloqueios (blocked_process_report)
-│   ├── xe-page-split/                 # Page splits (transaction_log)
-│   ├── xe-sort-warning/               # Sort warnings / memory grant
-│   ├── xe-statement-recompile/        # Recompilações (sql_statement_recompile)
-│   ├── xe-timeouts/                   # Timeouts e conexões interrompidas (attention)
-│   └── xe-wait-info/                  # Waits e estatísticas de execução
+├── mssql-xe-observability.sqlproj
+├── mssql-xe-observability.slnx
+├── external/                      # Dependências de terceiros (não versionadas)
+│   ├── manifest.json              # Origem, licença, destino
+│   ├── manifest.lock.json         # Branch e commit fixados
+│   ├── fetch-external.ps1         # Windows
+│   ├── fetch-external.sh          # Linux
+│   └── .cache/                    # baixado, ignorado pelo Git
+├── retention/                     # Retenção de dados e de arquivos .xel
+│   ├── job_monitoring_log_cleanup.sql
+│   ├── job_purge_job_collection_history.sql
+│   ├── job_purge_job_history.sql
+│   └── retention-files-xel-linux/ # Rotina bash + cron para limpar .xel
+├── xe-convert-implicit/           # Conversão implícita (plan_affecting_convert)
+├── xe-ddl-statements/             # DDL (object_created/altered/deleted)
+├── xe-deadlock/                   # Deadlocks (xml_deadlock_report)
+├── xe-error-reported/             # Erros de severidade >= 17
+├── xe-expansive-querys/           # Queries caras / lentas
+├── xe-lock-block/                 # Bloqueios (usar blocked_process_report)
+├── xe-page-split/                 # Page splits (transaction_log)
+├── xe-sort-warning/               # Sort warnings / memory grant
+├── xe-statement-recompile/        # Recompilações (sql_statement_recompile)
+├── xe-timeouts/                   # Timeouts e conexões interrompidas (attention)
+└── xe-wait-info/                  # Waits e estatísticas de execução
 ├── .gitignore
-├── LICENSE                            # MIT
+├── LICENSE                        # MIT
 └── README.md
 ```
 
@@ -87,6 +92,49 @@ Cada diretório de diagnóstico segue o mesmo padrão de arquivos:
 | `poc_*.sql` | Prova de conceito: cria a sessão XE, as tabelas de histórico e a procedure de carga |
 | `job_*.sql` | Criação do SQL Server Agent Job que executa a procedure de carga |
 | `analysis_*.sql` | Consultas analíticas sobre as tabelas de histórico |
+
+---
+
+## 📦 Dependências externas
+
+O repositório instala um objeto de terceiros. Nenhum código de terceiro é
+versionado aqui: o script é baixado da origem oficial e mantido em
+`external/.cache/`, ignorado pelo Git.
+
+| Objeto | Autor | Licença | Destino | Modificado |
+|---|---|---|---|---|
+| `sp_blocked_process_report_viewer` | Michael J. Swart | MIT | `master` | Não |
+
+O procedimento consolida `blocked_process_report` das quatro origens suportadas
+(`FILE`, `TABLE`, `XMLFILE`, `XESESSION`), incluindo `ring_buffer` e
+`event_file`, e apoia a análise de `xe-lock-block/`.
+
+Licença, atribuição e histórico: `THIRD-PARTY-NOTICES.md`.
+
+### Download
+
+Windows:
+
+    cd external
+    .\fetch-external.ps1 -ResolvePins
+    .\fetch-external.ps1
+
+Linux (requer `curl` e `jq`):
+
+    cd external
+    ./fetch-external.sh --resolve
+    ./fetch-external.sh
+
+### Instalação
+
+O script traz `USE master` na primeira linha, do próprio autor. Não edite esse
+arquivo: qualquer alteração cria obra derivada e desalinha a cópia do upstream.
+
+    sqlcmd -S <servidor> -E -b -I -C -d master \
+      -i external/.cache/sp-blocked-process-report-viewer/sp_blocked_process_report_viewer.sql
+
+A flag `-C` é necessária com o ODBC Driver 18 quando a instância usa
+certificado autoassinado.
 
 ---
 
@@ -173,15 +221,18 @@ Vale destacar o que se repete em praticamente todos os scripts — valor arquite
 - Banco de histórico criado manualmente: **`DBA_PerformanceHub`** (o repositório não inclui script de criação do banco, o profissional deve criar com as devidas configurações).
 - Permissão para `CREATE EVENT SESSION ... ON SERVER` (tipicamente `ALTER ANY EVENT SESSION`).
 - Em Linux: `sqlcmd` disponível e diretório `/var/opt/mssql/log_jobs/xe` criado e com permissão de escrita para o usuário do SQL Server.
+- Dependência externa: `jq` e `curl` em Linux, ou PowerShell 5.1+ em Windows.
 
 ### Ordem sugerida de implantação
 
+0. Baixar a dependência externa: `cd external && ./fetch-external.sh --resolve && ./fetch-external.sh`.
 1. Criar o banco `DBA_PerformanceHub`.
-2. Executar o `poc_*.sql` do diagnóstico desejado — ele cria a sessão XE, as tabelas e a procedure de carga.
-3. Executar o `job_*.sql` correspondente para agendar a carga.
-4. Validar com os scripts `analysis_*.sql`.
-5. Implantar as rotinas de `retention/` para evitar crescimento indefinido.
-6. Em Linux, configurar a limpeza de `.xel` conforme o README da pasta `retention-files-xel-linux`.
+2. Instalar o `sp_blocked_process_report_viewer` em `master` — ver "Dependências externas".
+3. Executar o `poc_*.sql` do diagnóstico desejado — ele cria a sessão XE, as tabelas e a procedure de carga.
+4. Executar o `job_*.sql` correspondente para agendar a carga.
+5. Validar com os scripts `analysis_*.sql`.
+6. Implantar as rotinas de `retention/` para evitar crescimento indefinido.
+7. Em Linux, configurar a limpeza de `.xel` conforme o README da pasta `retention-files-xel-linux`.
 
 ### Antes de rodar em produção — ajustes obrigatórios
 
@@ -201,3 +252,4 @@ Os scripts foram escritos para um ambiente específico e contêm valores que **p
 - **Retenção por arquivo é destrutiva**: `rm -rf "$dir"/*` remove **todos** os arquivos do diretório, sem filtro por extensão ou idade. Confirme que o diretório contém apenas artefatos descartáveis.
 - **Log consolidado sem rotação**: o wrapper `run_retention_xe.sh` usa `>>`, então `retention_xe.log` cresce indefinidamente.
 - **Dependência de `sqlcmd` legado**: o caminho `/opt/mssql-tools/bin/sqlcmd` refere-se ao pacote `mssql-tools` (versão antiga); em distribuições recentes o caminho costuma ser `/opt/mssql-tools18/bin/sqlcmd`, com `-C` para confiar no certificado.
+- **Dependência de terceiros:** Existem instruções para o uso de script de terceiros, verifique `THIRD-PARTY-NOTICES.md`.
