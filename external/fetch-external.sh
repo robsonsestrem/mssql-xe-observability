@@ -169,6 +169,5 @@ if [[ ${#skipped[@]} -gt 0 ]]; then
 fi
 
 echo
-echo "Proximo passo: instalar em master"
-echo "  /opt/mssql-tools18/bin/sqlcmd -S <servidor> -E -b -I -C \\"
-echo "    -d master -i \"$CACHE/sp-blocked-process-report-viewer/sp_blocked_process_report_viewer.sql\""
+echo "Proximo passo: solution enjoy!"
+

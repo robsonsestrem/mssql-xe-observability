@@ -195,5 +195,5 @@ if ($skipped.Count -gt 0) {
 }
 
 Write-Host ""
-Write-Host "Proximo passo: instalar em master"
-Write-Host "  sqlcmd -S <servidor> -E -b -I -d master -i `"$cache\sp-blocked-process-report-viewer\sp_blocked_process_report_viewer.sql`""
+Write-Host "Proximo passo: solution enjoy!"
+
